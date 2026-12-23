@@ -26,7 +26,7 @@ Azure Database for PostgreSQL flexible server isn't available on Azure Local. Th
 4. **The site's certificate authority trusted** by the app, so it can check the database server's certificate.
 5. **PostgreSQL run in the cluster,** with the CloudNativePG operator by default, which handles replicas, failover and backups. Upgrades and monitoring are left to whoever runs the site.
 
-The sample uses only standard extensions. Flexible server allows a [fixed list of extensions](https://learn.microsoft.com/azure/postgresql/flexible-server/concepts-extensions), so an app that uses others would need to check them on both targets.
+The sample uses only standard extensions. Flexible server allows a [fixed list of extensions](https://learn.microsoft.com/azure/postgresql/extensions/concepts-extensions), so an app that uses others would need to check them on both targets.
 
 How flexible server maps to each alternative, and the sample's code for each step: [CloudNativePG](./alternatives/cloudnative-pg.md), [PostgreSQL container](./alternatives/postgresql-container.md).
 
@@ -34,10 +34,10 @@ How flexible server maps to each alternative, and the sample's code for each ste
 
 | | Azure (flexible server) | Azure Local (both alternatives) |
 |---|---|---|
-| Sign-in | [Microsoft Entra authentication](https://learn.microsoft.com/azure/postgresql/flexible-server/concepts-azure-ad-authentication) only, password authentication disabled | Password (SCRAM-SHA-256) over TLS |
+| Sign-in | [Microsoft Entra authentication](https://learn.microsoft.com/azure/postgresql/security/security-entra-concepts) only, password authentication disabled | Password (SCRAM-SHA-256) over TLS |
 | What the application sends | An Entra access token, through the ordinary password field | The role's password |
 | Stored secret | None | A password per role, generated on site and stored as a Kubernetes Secret; changed by a rotation script |
-| In Npgsql | [`UsePeriodicPasswordProvider`](https://www.npgsql.org/doc/security.html) supplies a fresh token for new connections | The same hook supplies the password |
+| In Npgsql | [`UsePeriodicPasswordProvider`](https://www.npgsql.org/doc/security.html) supplies a fresh token for new connections | The role's password goes in the connection string. The sample uses the hook only for the Entra token. |
 
 Password-free options on Azure Local exist but aren't used by the sample, which uses passwords for PostgreSQL as it does for SQL Server:
 
@@ -50,7 +50,7 @@ These are the limitations this project found while building the sample. It isn't
 
 | Pattern | Limitation for this resource |
 |---|---|
-| [Data store](https://learn.microsoft.com/azure/architecture/guide/technology-choices/data-store-overview) | Same engine, so queries and data carry over. Server parameters, extensions and connection pooling are configured on the cluster, not through Azure. |
+| [Data store](https://learn.microsoft.com/azure/architecture/data-guide/technology-choices/understand-data-store-models) | Same engine, so queries and data carry over. Server parameters, extensions and connection pooling are configured on the cluster, not through Azure. |
 | [Workload identity](https://learn.microsoft.com/entra/workload-id/workload-identities-overview) | Entra ID isn't available. The sample uses a password per role, stored as a Kubernetes Secret. Client certificates would remove the stored password. |
 | [Reliability](https://learn.microsoft.com/azure/well-architected/reliability/) | The database is run on site. CloudNativePG provides failover, synchronous replicas and point-in-time restore. The sample's backups stay in the same cluster, so they'd need copying off site. A single container has none of these. |
 
