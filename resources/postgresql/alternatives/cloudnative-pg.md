@@ -12,12 +12,12 @@
 | High availability with a standby | Several instances: one primary, streaming replicas, [automatic failover](https://cloudnative-pg.io/docs/1.30/replication) | The sample spreads instances over the AKS cluster's worker nodes. Azure Local offers [local availability zones](https://learn.microsoft.com/azure/azure-local/concepts/rack-aware-cluster-overview) on rack aware clusters and disaggregated deployments. The sample doesn't use them. |
 | Zero data loss on failover | Synchronous replication | A commit waits until a replica has it. |
 | Connection endpoint | The `-rw` Service, which follows the primary through a failover | `-ro` for replicas. |
-| [Automatic backups, point-in-time restore](https://learn.microsoft.com/azure/postgresql/flexible-server/concepts-backup-restore) | Write-ahead log archived continuously, base backups on a schedule, to an S3-compatible store | Choose a store that stays reachable when the site is offline. |
+| [Automatic backups, point-in-time restore](https://learn.microsoft.com/azure/postgresql/backup-restore/concepts-backup-restore) | Write-ahead log archived continuously, base backups on a schedule, to an S3-compatible store | Choose a store that stays reachable when the site is offline. |
 | TLS with a public certificate | TLS with a certificate from your CA through cert-manager, reloaded on renewal | |
 | Microsoft Entra authentication | Password roles, or [client certificates](https://cloudnative-pg.io/docs/1.30/ssl_connections) | |
 | Server parameters | `postgresql.parameters` on the `Cluster` | Some are fixed by the operator. See [PostgreSQL configuration](https://cloudnative-pg.io/docs/1.30/postgresql_conf). |
 | Built-in PgBouncer | `Pooler` resource | |
-| [Extensions](https://learn.microsoft.com/azure/postgresql/flexible-server/concepts-extensions) allow-list | Whatever the image contains | Standard contrib extensions are included. |
+| [Extensions](https://learn.microsoft.com/azure/postgresql/extensions/concepts-extensions) allow-list | Whatever the image contains | Standard contrib extensions are included. |
 | Azure Monitor metrics | Prometheus metrics from each instance | |
 
 ## How the Order Management sample does it
@@ -25,10 +25,11 @@
 The sample uses CloudNativePG when its `Availability` setting is `high`, the default. The inventory service reaches it like flexible server on Azure:
 
 ```text
-Inventory service  ──►  NpgsqlDataSource with a password provider
+Inventory service  ──►  NpgsqlDataSource
                                │  credential chosen at startup
                 ┌──────────────┴──────────────┐
       Entra access token               Role password
+     from a token provider     in the connection string
    (flexible server, Azure)       (CloudNativePG, Azure Local)
 ```
 
@@ -59,6 +60,6 @@ The sample's setup is for demonstration. Depending on your workload's requiremen
 - [CloudNativePG documentation](https://cloudnative-pg.io/docs/1.30/)
 - [CloudNativePG backups](https://cloudnative-pg.io/docs/1.30/backup) and the [Barman Cloud plugin](https://cloudnative-pg.io/plugin-barman-cloud/)
 - [CloudNativePG certificates](https://cloudnative-pg.io/docs/1.30/certificates)
-- [Microsoft Entra authentication with flexible server](https://learn.microsoft.com/azure/postgresql/flexible-server/concepts-azure-ad-authentication)
+- [Microsoft Entra authentication with flexible server](https://learn.microsoft.com/azure/postgresql/security/security-entra-concepts)
 - [Npgsql security and encryption](https://www.npgsql.org/doc/security.html)
 - [Azure Well-Architected: Azure Database for PostgreSQL](https://learn.microsoft.com/azure/well-architected/service-guides/postgresql)
