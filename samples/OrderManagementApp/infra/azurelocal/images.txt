@@ -26,7 +26,7 @@ ghcr.io/radius-project/pre-upgrade:0.60                        pre-upgrade:0.60
 # postgres is for Availability 'standard' (the postgres Recipe and Keycloak's database);
 # cloudnative-pg/postgresql for 'high'.
 mcr.microsoft.com/mssql/server:2022-CU27-GDR1-ubuntu-22.04     mssql/server:2022-CU27-GDR1-ubuntu-22.04
-docker.io/library/rabbitmq:4.3.7-management-alpine             rabbitmq:4.3.7-management-alpine
+docker.io/library/rabbitmq:4.4.2-management-alpine             rabbitmq:4.4.2-management-alpine
 docker.io/library/postgres:17.11-alpine3.24                    postgres:17.11-alpine3.24
 ghcr.io/cloudnative-pg/postgresql:17.11-202611020810-standard-trixie  cloudnative-pg/postgresql:17.11-202611020810-standard-trixie
 

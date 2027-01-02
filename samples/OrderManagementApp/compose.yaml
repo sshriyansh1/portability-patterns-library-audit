@@ -189,7 +189,7 @@ services:
       retries: 24
 
   rabbitmq:
-    image: docker.io/library/rabbitmq:4.3.7-management-alpine
+    image: docker.io/library/rabbitmq:4.4.2-management-alpine
     # Runs as the image's own user, so it can create its data folder on any container engine.
     user: rabbitmq
     security_opt: [no-new-privileges:true]

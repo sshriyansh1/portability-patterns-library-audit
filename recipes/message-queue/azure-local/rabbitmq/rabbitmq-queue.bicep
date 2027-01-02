@@ -16,7 +16,7 @@
 param context object
 
 @description('Tag of the rabbitmq container image to deploy.')
-param tag string = '4.3.7-management-alpine'
+param tag string = '4.4.2-management-alpine'
 
 @description('''
 Registry serving the RabbitMQ image. Empty means Docker Hub. On Azure Local this is the in-cluster
