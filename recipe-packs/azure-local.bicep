@@ -69,7 +69,7 @@ param radiusRecipeTag string = '0.61.0'
 param plainHttp bool = false
 
 @description('Tag of the RabbitMQ image mirrored into the registry.')
-param rabbitMqTag string = '4.3.7-management-alpine'
+param rabbitMqTag string = '4.4.2-management-alpine'
 
 @description('RabbitMQ nodes when availability is \'high\'. Three keeps the queues available, with no message lost, when one node fails.')
 param rabbitMqReplicas int = 3

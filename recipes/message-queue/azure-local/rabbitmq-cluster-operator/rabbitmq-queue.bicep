@@ -24,7 +24,7 @@
 param context object
 
 @description('Tag of the rabbitmq container image to deploy.')
-param tag string = '4.3.7-management-alpine'
+param tag string = '4.4.2-management-alpine'
 
 @description('''
 Registry serving the RabbitMQ image. Empty means Docker Hub. On Azure Local this is the in-cluster
@@ -151,12 +151,78 @@ var startupScript = join([
   'rabbitmqctl -q set_user_limits "$ADMIN_USERNAME" \'{"max-connections": 0}\''
 ], '\n')
 
+// The Erlang distribution's TLS options, in place of the file the operator generates. Erlang/OTP 29,
+// in the RabbitMQ 4.4 images, reads this file as a plain term and refuses the function call the
+// operator's file has for its hostname check. Each node connects to another by the name its
+// certificate carries, so the default check, an exact match, verifies it.
+var interNodeTlsConfigName = '${uniqueName}-inter-node-tls'
+var interNodeTlsConfig = join([
+  '['
+  '  {server, ['
+  '    {cacertfile, "/etc/rabbitmq-inter-node-tls/ca.crt"},'
+  '    {certfile, "/etc/rabbitmq-inter-node-tls/tls.crt"},'
+  '    {keyfile, "/etc/rabbitmq-inter-node-tls/tls.key"},'
+  '    {secure_renegotiate, true},'
+  '    {fail_if_no_peer_cert, true},'
+  '    {verify, verify_peer}'
+  '  ]},'
+  '  {client, ['
+  '    {cacertfile, "/etc/rabbitmq-inter-node-tls/ca.crt"},'
+  '    {certfile, "/etc/rabbitmq-inter-node-tls/tls.crt"},'
+  '    {keyfile, "/etc/rabbitmq-inter-node-tls/tls.key"},'
+  '    {secure_renegotiate, true},'
+  '    {verify, verify_peer}'
+  '  ]}'
+  '].'
+  ''
+], '\n')
+
+resource interNodeTlsConfigMap 'core/ConfigMap@v1' = if (useTls) {
+  metadata: {
+    name: interNodeTlsConfigName
+  }
+  data: {
+    'inter_node_tls.config': interNodeTlsConfig
+  }
+}
+
 // What the operator's StatefulSet gets on top of its defaults, which already run every container as
 // a non-root user with no privileges, all capabilities dropped and a read-only root file system: the
 // labels the application's network policies select on, the hook above, with TLS the group that reads
-// the inter-node certificates and, with an identity provider CA, that CA. The operator merges this
-// into its own pod template by container and volume name.
+// the inter-node certificates and the TLS options above, mounted where the operator's file would be,
+// and, with an identity provider CA, that CA. The operator merges this into its own pod template by
+// container and volume name, and volume mounts by path.
 var mountOAuthCa = !empty(oauthCaSecretName)
+var rabbitmqVolumeMounts = concat(useTls ? [
+  {
+    name: 'inter-node-tls-config'
+    mountPath: '/etc/rabbitmq/inter-node-tls.config'
+    subPath: 'inter_node_tls.config'
+    readOnly: true
+  }
+] : [], mountOAuthCa ? [
+  {
+    name: 'oauth-ca'
+    mountPath: '/etc/rabbitmq/oauth-ca'
+    readOnly: true
+  }
+] : [])
+var podVolumes = concat(useTls ? [
+  {
+    name: 'inter-node-tls-config'
+    configMap: {
+      name: interNodeTlsConfigName
+    }
+  }
+] : [], mountOAuthCa ? [
+  {
+    name: 'oauth-ca'
+    secret: {
+      secretName: oauthCaSecretName
+      items: [ { key: 'ca.crt', path: 'ca.crt' } ]
+    }
+  }
+] : [])
 var rabbitmqContainerOverride = union({
   name: 'rabbitmq'
   env: [
@@ -172,15 +238,9 @@ var rabbitmqContainerOverride = union({
       }
     }
   }
-}, mountOAuthCa ? {
-  volumeMounts: [
-    {
-      name: 'oauth-ca'
-      mountPath: '/etc/rabbitmq/oauth-ca'
-      readOnly: true
-    }
-  ]
-} : {})
+}, empty(rabbitmqVolumeMounts) ? {} : {
+  volumeMounts: rabbitmqVolumeMounts
+})
 var podSpecOverride = union(useTls ? {
   // The inter-node certificates are readable by group 999, the rabbitmq user's group in the
   // Ubuntu-based image. The Alpine image has no such entry, so the process gets the group this way.
@@ -189,17 +249,9 @@ var podSpecOverride = union(useTls ? {
   }
 } : {}, {
   containers: [ rabbitmqContainerOverride ]
-}, mountOAuthCa ? {
-  volumes: [
-    {
-      name: 'oauth-ca'
-      secret: {
-        secretName: oauthCaSecretName
-        items: [ { key: 'ca.crt', path: 'ca.crt' } ]
-      }
-    }
-  ]
-} : {})
+}, empty(podVolumes) ? {} : {
+  volumes: podVolumes
+})
 var podOverride = {
   metadata: {
     labels: {
@@ -245,7 +297,7 @@ resource certificate 'cert-manager.io/Certificate@v1' = if (useTls) {
 
 #disable-next-line BCP081
 resource rabbitmq 'rabbitmq.com/RabbitmqCluster@v1beta1' = {
-  dependsOn: [ certificate ]
+  dependsOn: [ certificate, interNodeTlsConfigMap ]
   metadata: {
     name: uniqueName
   }
@@ -406,6 +458,7 @@ output result object = {
   ] : [], useTls ? [
     '/planes/kubernetes/local/namespaces/${namespace}/providers/cert-manager.io/Certificate/${tlsSecretName}'
     '/planes/kubernetes/local/namespaces/${namespace}/providers/core/Secret/${tlsSecretName}'
+    '/planes/kubernetes/local/namespaces/${namespace}/providers/core/ConfigMap/${interNodeTlsConfigName}'
   ] : [])
   // No credentials: workloads authenticate with their own identity.
   values: {
